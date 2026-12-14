@@ -2,7 +2,6 @@ using Bitget.Net.Interfaces.Clients.SpotApiV2;
 using Bitget.Net.Objects.Models.V2;
 using Bitget.Net.Enums.Uta;
 using CryptoExchange.Net.Objects;
-using CryptoExchange.Net.RateLimiting.Guards;
 using CryptoExchange.Net.Objects.Errors;
 using Bitget.Net.Interfaces.Clients.UnifiedApi;
 using Bitget.Net.Objects.Models;
@@ -13,13 +12,15 @@ namespace Bitget.Net.Clients.UnifiedApi
     /// <inheritdoc />
     internal class BitgetRestClientUnifiedApiTrading : IBitgetRestClientUnifiedApiTrading
     {
-        private static readonly RequestDefinitionCache _definitions = new RequestDefinitionCache();
         private readonly BitgetRestClientUnifiedApi _baseClient;
 
         internal BitgetRestClientUnifiedApiTrading(BitgetRestClientUnifiedApi baseClient)
         {
             _baseClient = baseClient;
         }
+
+        internal static RequestDefinition GetOrderRequest(string host, string topic)
+            => BitgetUidLimitGuard.GetRequest(HttpMethod.Post, host, "/api/v3/trade/" + topic, 10);
 
         #region Place Order
 
@@ -70,7 +71,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("slLimitPrice", slLimitPrice);
             parameters.Add("marginMode", marginMode);
             parameters.Add("autoBorrow", autoBorrow == null ? null : autoBorrow.Value ? "yes" : "no");
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/place-order", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = GetOrderRequest(_baseClient.BaseAddress, "place-order");
             var result = await _baseClient.SendAsync<BitgetUaOrderResult>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -98,7 +99,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("qty", quantity);
             parameters.Add("price", price);
             parameters.Add("autoCancel", autoCancel == null ? null : autoCancel.Value ? "yes" : "no");
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/modify-order", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = GetOrderRequest(_baseClient.BaseAddress, "modify-order");
             var result = await _baseClient.SendAsync<BitgetUaOrderResult>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -116,7 +117,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("orderId", orderId);
             parameters.Add("clientOid", clientOrderId);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/cancel-order", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = GetOrderRequest(_baseClient.BaseAddress, "cancel-order");
             var result = await _baseClient.SendAsync<BitgetUaOrderResult>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -134,7 +135,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("category", category);
             parameters.Add("symbol", symbol);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/cancel-symbol-order", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(5, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/cancel-symbol-order", 5);
             var result = await _baseClient.SendAsync<BitgetUaBatchResultWrapper>(request, parameters, ct).ConfigureAwait(false);
             if (!result.Success)
                 return HttpResult.Fail<BitgetUaBatchResult[]>(result);
@@ -154,8 +155,7 @@ namespace Bitget.Net.Clients.UnifiedApi
 
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("countdown", (countdown.Ticks / TimeSpan.TicksPerSecond).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/countdown-cancel-all", BitgetExchange.RateLimiter.Overall, 1, true,
-                limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding, keySelector: SingleLimitGuard.PerApiKey));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/countdown-cancel-all", 1);
             // A successful response can have null data. The exchange clock is on the response envelope.
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             if (!result.Success)
@@ -182,7 +182,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("category", category);
             parameters.Add("symbol", symbol);
             parameters.Add("posSide", positionSide);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/close-positions", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(5, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/close-positions", 5);
             var result = await _baseClient.SendAsync<BitgetUaBatchResultWrapper>(request, parameters, ct).ConfigureAwait(false);
             if (!result.Success)
                 return HttpResult.Fail<BitgetUaBatchResult[]>(result);
@@ -203,7 +203,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("orderId", orderId);
             parameters.Add("clientOid", clientOrderId);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/order-info", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/order-info", 20);
             var result = await _baseClient.SendAsync<BitgetUaOrder>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -229,7 +229,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/unfilled-orders", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/unfilled-orders", 20);
             var result = await _baseClient.SendAsync<BitgetUaOrders>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -255,7 +255,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/history-orders", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/history-orders", 20);
             var result = await _baseClient.SendAsync<BitgetUaOrders>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -281,7 +281,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/fills", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/fills", 20);
             var result = await _baseClient.SendAsync<BitgetUaUserTrades>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -301,7 +301,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("category", category);
             parameters.Add("symbol", symbol);
             parameters.Add("posSide", positionSide);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/position/current-position", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/position/current-position", 20);
             var result = await _baseClient.SendAsync<BitgetUaPositionWrapper>(request, parameters, ct).ConfigureAwait(false);
             if (!result.Success)
                 return HttpResult.Fail<BitgetUaPosition[]>(result);
@@ -330,7 +330,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/position/history-position", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/position/history-position", 20);
             var result = await _baseClient.SendAsync<BitgetUaPositionHistory>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -342,7 +342,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaAdlRank[]>> GetPositionAdlRankAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/position/adlRank", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/position/adlRank", 1);
             var result = await _baseClient.SendAsync<BitgetUaAdlRank[]>(request, null, ct).ConfigureAwait(false);
             return result;
         }
@@ -368,7 +368,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("side", side);
             parameters.Add("size", quantity);
             parameters.Add("price", price);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/max-open-available", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(5, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/max-open-available", 5);
             var result = await _baseClient.SendAsync<BitgetUaMaxOpenAvailable>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -426,7 +426,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("triggerOrderType", triggerOrderType);
             parameters.Add("triggerOrderPrice", triggerOrderPrice);
             parameters.Add("marginMode", marginMode);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/place-strategy-order", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/place-strategy-order", 10);
             var result = await _baseClient.SendAsync<BitgetUaOrderResult>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -470,7 +470,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("triggerPrice", triggerPrice);
             parameters.Add("triggerOrderType", triggerOrderType);
             parameters.Add("triggerOrderPrice", triggerOrderPrice);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/modify-strategy-order", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/modify-strategy-order", 10);
             var result = await _baseClient.SendAsync<BitgetUaOrderResult>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -488,7 +488,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("orderId", orderId);
             parameters.Add("clientOid", clientOrderId);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/cancel-strategy-order", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/trade/cancel-strategy-order", 10);
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -506,7 +506,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("category", category);
             parameters.Add("type", type);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/unfilled-strategy-orders", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/unfilled-strategy-orders", 20);
             var result = await _baseClient.SendAsync<BitgetUaStrategyOrder[]>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -532,7 +532,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/history-strategy-orders", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/history-strategy-orders", 20);
             var result = await _baseClient.SendAsync<BitgetUaStrategyOrders>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -552,8 +552,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("orderId", orderId);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/strategy-sub-orders", BitgetExchange.RateLimiter.Overall, 1, true,
-                limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding, keySelector: SingleLimitGuard.PerApiKey));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/trade/strategy-sub-orders", 10);
             var result = await _baseClient.SendAsync<BitgetUaStrategySubOrders>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }

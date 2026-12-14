@@ -12,9 +12,9 @@ using CryptoExchange.Net.Converters.SystemTextJson;
 using CryptoExchange.Net.Interfaces;
 using CryptoExchange.Net.Objects;
 using CryptoExchange.Net.Objects.Errors;
+using CryptoExchange.Net.RateLimiting.Interfaces;
 using CryptoExchange.Net.SharedApis;
 using Microsoft.Extensions.Logging;
-using System.Net.Http.Headers;
 
 namespace Bitget.Net.Clients.UnifiedApi
 {
@@ -68,6 +68,21 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public override string FormatSymbol(string baseAsset, string quoteAsset, TradingMode tradingMode, DateTime? deliverTime = null)
                 => BitgetExchange.FormatSymbol(baseAsset, quoteAsset, tradingMode, deliverTime);
+
+        /// <inheritdoc />
+        protected override async Task<HttpResult<T>> GetResponseAsync2<T>(RequestDefinition requestDefinition, IRequest request, IRateLimitGate? gate, CancellationToken cancellationToken)
+        {
+            var result = await base.GetResponseAsync2<T>(requestDefinition, request, gate, cancellationToken).ConfigureAwait(false);
+            if (ClientOptions.RateLimiterEnabled && requestDefinition.LimitGuard is BitgetUidLimitGuard guard
+                && result.ResponseHeaders?.TryGetValues("x-mbx-used-remain-limit", out var values) == true)
+                guard.Observe(GetSigningKey(result), values.FirstOrDefault());
+
+            return result;
+        }
+
+        // Associate responses with the credentials used to sign the request, even if the client rotates keys in flight.
+        internal static string? GetSigningKey(HttpResult result)
+            => result.RequestHeaders?.TryGetValues("ACCESS-KEY", out var keys) == true ? keys.FirstOrDefault() : null;
 
         internal async Task<HttpResult<T>> SendAsync<T>(RequestDefinition definition, Parameters? parameters, CancellationToken cancellationToken, int? weight = null, Dictionary<string, string>? requestHeaders = null) where T : class
         {

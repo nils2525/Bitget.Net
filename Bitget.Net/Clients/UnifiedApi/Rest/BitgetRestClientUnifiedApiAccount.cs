@@ -6,14 +6,12 @@ using Bitget.Net.Interfaces.Clients.UnifiedApi;
 using Bitget.Net.Objects.Models;
 using Bitget.Net.Objects.Models.V2;
 using CryptoExchange.Net.Objects;
-using CryptoExchange.Net.RateLimiting.Guards;
 
 namespace Bitget.Net.Clients.UnifiedApi
 {
     /// <inheritdoc />
     internal class BitgetRestClientUnifiedApiAccount : IBitgetRestClientUnifiedApiAccount
     {
-        private static readonly RequestDefinitionCache _definitions = new RequestDefinitionCache();
         private readonly BitgetRestClientUnifiedApi _baseClient;
 
         internal BitgetRestClientUnifiedApiAccount(BitgetRestClientUnifiedApi baseClient)
@@ -26,8 +24,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaBalances>> GetBalancesAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/assets", BitgetExchange.RateLimiter.Overall, 1, true, 
-                limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/assets", 20);
             var result = await _baseClient.SendAsync<BitgetUaBalances>(request, null, ct).ConfigureAwait(false);
             return result;
         }
@@ -41,7 +38,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         {
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("coin", asset);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/funding-assets", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/funding-assets", 20);
             var result = await _baseClient.SendAsync<BitgetUaFundingAsset[]>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -53,8 +50,11 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaAccountConfig>> GetAccountConfigAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/settings", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/settings", 20);
             var result = await _baseClient.SendAsync<BitgetUaAccountConfig>(request, null, ct).ConfigureAwait(false);
+            if (result.Success)
+                BitgetUidLimitGuard.Register(_baseClient.BaseAddress, BitgetRestClientUnifiedApi.GetSigningKey(result),
+                    result.Data?.Uid.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
             return result;
         }
 
@@ -83,7 +83,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("marginMode", marginMode);
             parameters.Add("longLeverage", longLeverage);
             parameters.Add("shortLeverage", shortLeverage);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/set-leverage", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/set-leverage", 10);
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -97,7 +97,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         {
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("holdMode", holdMode);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/set-hold-mode", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/set-hold-mode", 10);
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -125,7 +125,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/financial-records", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/financial-records", 20);
             var result = await _baseClient.SendAsync<BitgetUaFinancialRecordPage>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -144,7 +144,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/funding-financial-records", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/funding-financial-records", 10);
             return await _baseClient.SendAsync<BitgetUaFundingFinancialRecordPage>(request, parameters, ct).ConfigureAwait(false);
         }
 
@@ -155,7 +155,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaRepayableAssets>> GetRepayableAssetsAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/repayable-coins", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/repayable-coins", 10);
             var result = await _baseClient.SendAsync<BitgetUaRepayableAssets>(request, null, ct).ConfigureAwait(false);
             return result;
         }
@@ -167,7 +167,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaPaymentAssets>> GetPaymentAssetsAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/payment-coins", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/payment-coins", 10);
             var result = await _baseClient.SendAsync<BitgetUaPaymentAssets>(request, null, ct).ConfigureAwait(false);
             return result;
         }
@@ -185,7 +185,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("repayableCoinList", repayableAssets.ToArray());
             parameters.Add("paymentCoinList", paymentAssets.ToArray());
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/repay", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(5, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/repay", 5);
             var result = await _baseClient.SendAsync<BitgetUaRepayResult>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -211,7 +211,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/convert-records", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/convert-records", 20);
             var result = await _baseClient.SendAsync<BitgetUaConvertRecords>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -241,7 +241,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("clientOid", clientOrderId);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/sub-transfer-record", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(5, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/sub-transfer-record", 5);
             var result = await _baseClient.SendAsync<BitgetUaSubTransferRecords>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -255,7 +255,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         {
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("deduct", deduct ? "on" : "off");
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/switch-deduct", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/switch-deduct", 1);
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -273,7 +273,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("coin", asset);
             parameters.Add("accountType", accountType);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/deposit-account", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/deposit-account", 1);
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -285,7 +285,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaDeductStatus>> GetDeductStatusAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/deduct-info", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/deduct-info", 1);
             var result = await _baseClient.SendAsync<BitgetUaDeductStatus>(request, null, ct).ConfigureAwait(false);
             return result;
         }
@@ -303,7 +303,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("category", category);
             parameters.Add("symbol", symbol);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/fee-rate", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(3, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/fee-rate", 3);
             var result = await _baseClient.SendAsync<BitgetUaFeeRate>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -315,7 +315,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult> SwitchToClassicModeAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/switch", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/switch", 1);
             var result = await _baseClient.SendAsync(request, null, ct).ConfigureAwait(false);
             return result;
         }
@@ -327,7 +327,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaSwitchStatus>> GetSwitchToClassicStatusAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/switch-status", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(5, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/switch-status", 5);
             var result = await _baseClient.SendAsync<BitgetUaSwitchStatus>(request, null, ct).ConfigureAwait(false);
             return result;
         }
@@ -341,7 +341,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         {
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("coin", asset);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/max-transferable", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(3, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/max-transferable", 3);
             var result = await _baseClient.SendAsync<BitgetUaMaxTransferable>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -359,7 +359,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("category", category);
             parameters.Add("symbol", symbol);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/open-interest-limit", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(5, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/open-interest-limit", 5);
             var result = await _baseClient.SendAsync<BitgetUaUserOpenInterestLimit>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -371,8 +371,10 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaAccountInfo>> GetAccountInfoAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/info", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/info", 5);
             var result = await _baseClient.SendAsync<BitgetUaAccountInfo>(request, null, ct).ConfigureAwait(false);
+            if (result.Success)
+                BitgetUidLimitGuard.Register(_baseClient.BaseAddress, BitgetRestClientUnifiedApi.GetSigningKey(result), result.Data?.UserId);
             return result;
         }
 
@@ -395,8 +397,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("posSide", positionSide);
             parameters.Add("operation", operation);
             parameters.Add("amount", quantity);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/set-margin", BitgetExchange.RateLimiter.Overall, 1, true, 
-                limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding, keySelector: SingleLimitGuard.PerApiKey));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/set-margin", 10);
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -408,7 +409,7 @@ namespace Bitget.Net.Clients.UnifiedApi
         /// <inheritdoc />
         public async Task<HttpResult<BitgetUaDeltaInfo>> GetDeltaInfoAsync(CancellationToken ct = default)
         {
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/delta-info", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(20, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/delta-info", 20);
             var result = await _baseClient.SendAsync<BitgetUaDeltaInfo>(request, null, ct).ConfigureAwait(false);
             return result;
         }
@@ -428,7 +429,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("mode", mode);
             parameters.Add("targetUid", subAccountId);
             parameters.Add("deltaSwitch", deltaSwitch == null ? null : deltaSwitch == true ? "yes" : "no");
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/adjust-account-mode", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/adjust-account-mode", 1);
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -446,7 +447,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("fromType", fromType);
             parameters.Add("toType", toType);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/transferable-coins", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/transferable-coins", 10);
             var result = await _baseClient.SendAsync<string[]>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -472,7 +473,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("amount", quantity);
             parameters.Add("symbol", symbol);
             parameters.Add("allowBorrow", allowBorrow, BoolSerialization.String);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/transfer", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(5, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/transfer", 5);
             var result = await _baseClient.SendAsync<BitgetUaTransferId>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -492,7 +493,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("coin", asset);
             parameters.Add("chain", network);
             parameters.Add("size", quantity);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/deposit-address", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/deposit-address", 10);
             var result = await _baseClient.SendAsync<BitgetUaDepositAddress>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -518,7 +519,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/deposit-records", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(10, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/deposit-records", 10);
             var result = await _baseClient.SendAsync<BitgetUaDeposit[]>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -562,7 +563,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("companyName", companyName);
             parameters.Add("firstName", firstName);
             parameters.Add("lastName", lastName);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/withdrawal", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/withdrawal", 1);
             var result = await _baseClient.SendAsync<BitgetUaWithdrawResult>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -590,7 +591,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("endTime", endTime);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/withdrawal-records", BitgetExchange.RateLimiter.Overall, 1, true);
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/withdrawal-records", 10);
             var result = await _baseClient.SendAsync<BitgetUaWithdrawRecord[]>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -612,7 +613,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             parameters.Add("type", type);
             parameters.Add("limit", limit);
             parameters.Add("cursor", cursor);
-            var request = _definitions.GetOrCreate(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/withdraw-address", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Get, _baseClient.BaseAddress, "/api/v3/account/withdraw-address", 1);
             var result = await _baseClient.SendAsync<BitgetUaAddressBook>(request, parameters, ct).ConfigureAwait(false);
             return result;
         }
@@ -630,7 +631,7 @@ namespace Bitget.Net.Clients.UnifiedApi
             var parameters = new Parameters(BitgetExchange._parameterSerializationSettings);
             parameters.Add("orderId", orderId);
             parameters.Add("clientOid", clientOrderId);
-            var request = _definitions.GetOrCreate(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/cancel-withdrawal", BitgetExchange.RateLimiter.Overall, 1, true, limitGuard: new SingleLimitGuard(1, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
+            var request = BitgetUidLimitGuard.GetRequest(HttpMethod.Post, _baseClient.BaseAddress, "/api/v3/account/cancel-withdrawal", 1);
             var result = await _baseClient.SendAsync(request, parameters, ct).ConfigureAwait(false);
             return result;
         }

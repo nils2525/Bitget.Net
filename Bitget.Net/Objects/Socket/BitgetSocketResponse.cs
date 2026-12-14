@@ -16,6 +16,8 @@ namespace Bitget.Net.Objects.Socket
         public int? Code { get; set; }
         [JsonPropertyName("msg")]
         public string? Message { get; set; }
+        [JsonPropertyName("remaining")]
+        public System.Text.Json.JsonElement Remaining { get; set; }
         [JsonPropertyName("ts")]
         public DateTime? Timestamp { get; set; }
 
