@@ -133,8 +133,9 @@ namespace Bitget.Net
         /// </summary>
         protected virtual void Initialize()
         {
+            // Bitget UTA FAQ Q8: general domain, per IP across REST endpoints.
             Overall = new RateLimitGate("Overall")
-                                    .AddGuard(new RateLimitGuard(RateLimitGuard.PerHost, Array.Empty<IGuardFilter>(), 6000, TimeSpan.FromSeconds(60), RateLimitWindowType.FixedAfterFirst)); // Overall limit of 6000 per ip per minute
+                                    .AddGuard(new RateLimitGuard(RateLimitGuard.PerHost, Array.Empty<IGuardFilter>(), 8000, TimeSpan.FromMinutes(1), RateLimitWindowType.Sliding));
 
             Websocket = new RateLimitGate("Websocket")
                                     .AddGuard(new RateLimitGuard(RateLimitGuard.PerHost, new LimitItemTypeFilter(RateLimitItemType.Connection), 300, TimeSpan.FromSeconds(300), RateLimitWindowType.FixedAfterFirst)) // Limit of 300 connection requests per 5 min
