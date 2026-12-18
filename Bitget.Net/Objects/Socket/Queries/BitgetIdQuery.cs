@@ -13,12 +13,13 @@ namespace Bitget.Net.Objects.Socket.Queries
 {
     internal class BitgetIdQuery<TResponse> : Query<TResponse>
     {
-        private readonly Parameters[] _args;
+        internal string Topic { get; }
+        internal string? Remaining { get; private set; }
         private readonly SocketApiClient _client;
 
         public BitgetIdQuery(SocketApiClient client, BitgetIdSocketRequest request, bool authenticated, int weight = 1) : base(request, authenticated, weight)
         {
-            _args = request.Args;
+            Topic = request.Topic;
             _client = client;
 
             MessageRouter = MessageRouter.CreateForQuery<BitgetSocketResponse<TResponse>, TResponse>(request.Id, HandleMessage);
@@ -26,6 +27,7 @@ namespace Bitget.Net.Objects.Socket.Queries
 
         public CallResult<TResponse> HandleMessage(SocketConnection connection, DateTime receiveTime, string? originalData, BitgetSocketResponse<TResponse> message)
         {
+            Remaining = message.Remaining.ToString();
             if (message.Code > 0)
                 return CallResult<TResponse>.Fail(new ServerError(message.Code.Value.ToString(), _client.GetErrorInfo(message.Code.Value, message.Message!)), originalData);
 

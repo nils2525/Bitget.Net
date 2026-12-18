@@ -20,6 +20,7 @@ using CryptoExchange.Net.Interfaces;
 using CryptoExchange.Net.Objects;
 using CryptoExchange.Net.Objects.Errors;
 using CryptoExchange.Net.Objects.Sockets;
+using CryptoExchange.Net.RateLimiting;
 using CryptoExchange.Net.SharedApis;
 using CryptoExchange.Net.Sockets;
 using CryptoExchange.Net.Sockets.Default;
@@ -307,6 +308,27 @@ namespace Bitget.Net.Clients.UnifiedApi
             null, true, handler, ct).ConfigureAwait(false);
         }
 
+        private async Task<QueryResult<BitgetUaSocketOrderResult[]>> QueryOrderAsync(BitgetIdQuery<BitgetUaSocketOrderResult[]> query, CancellationToken ct)
+        {
+            var address = BaseAddress.AppendPath("v3/ws/private");
+            var key = GetAuthenticationProvider()?.Key;
+            if (!ClientOptions.RateLimiterEnabled || key == null)
+                return await QueryAsync(address, query, ct).ConfigureAwait(false);
+
+            // Charge the shared order endpoint, leaving connection and message limits to QueryAsync.
+            var definition = BitgetRestClientUnifiedApiTrading.GetOrderRequest(ClientOptions.Environment.RestBaseAddress, query.Topic);
+            var guard = (BitgetUidLimitGuard)definition.LimitGuard!;
+            var ratio = ClientOptions.RateLimitAdmission?.Invoke(definition, 1)?.MaxUtilizationRatio ?? 1;
+            var admission = await definition.RateLimitGate!.ProcessSingleAsync(_logger, query.Id, guard, RateLimitItemType.Request,
+                definition, key, 1, ClientOptions.RateLimitingBehaviour, null, ratio, ct).ConfigureAwait(false);
+            if (!admission.Success)
+                return QueryResult.Fail<BitgetUaSocketOrderResult[]>(Exchange, admission.Error!);
+
+            var result = await QueryAsync(address, query, ct).ConfigureAwait(false);
+            guard.Observe(key, query.Remaining);
+            return result;
+        }
+
         #region Place Order
 
         /// <inheritdoc />
@@ -366,7 +388,7 @@ namespace Bitget.Net.Clients.UnifiedApi
                 Args = [parameters]
             }, true);
 
-            var result = await QueryAsync(BaseAddress.AppendPath("v3/ws/private"), query, ct).ConfigureAwait(false);
+            var result = await QueryOrderAsync(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitgetUaSocketOrderResult>(result);
 
@@ -405,7 +427,7 @@ namespace Bitget.Net.Clients.UnifiedApi
                 Args = [parameters]
             }, true);
 
-            var result = await QueryAsync(BaseAddress.AppendPath("v3/ws/private"), query, ct).ConfigureAwait(false);
+            var result = await QueryOrderAsync(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitgetUaSocketOrderResult>(result);
 
@@ -436,7 +458,7 @@ namespace Bitget.Net.Clients.UnifiedApi
                 Args = [parameters]
             }, true);
 
-            var result = await QueryAsync(BaseAddress.AppendPath("v3/ws/private"), query, ct).ConfigureAwait(false);
+            var result = await QueryOrderAsync(query, ct).ConfigureAwait(false);
             if (!result.Success)
                 return QueryResult.Fail<BitgetUaSocketOrderResult>(result);
 
